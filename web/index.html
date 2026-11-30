@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Last War - Private Server</title>
+    <style>
+        body { background:#1a1a2e; color:#e0e0e0; font-family:Arial,sans-serif; max-width:600px; margin:50px auto; padding:20px; }
+        h1 { color:#00d4ff; }
+        input { padding:8px; width:200px; margin:5px; background:#16213e; border:1px solid #0f3460; color:#e0e0e0; }
+        button { padding:8px 20px; margin:5px; background:#00d4ff; border:none; color:#000; cursor:pointer; }
+        button:hover { background:#00b4d8; }
+        .result { margin:10px; padding:10px; background:#16213e; border-radius:5px; display:none; font-family:monospace; font-size:12px; white-space:pre-wrap; }
+        a { color:#00d4ff; }
+    </style>
+</head>
+<body>
+    <h1>LAST WAR - Private Server</h1>
+    <p><a href="getserverlist.php">Server List</a></p>
+    <h3>Register</h3>
+    <form id="regForm">
+        <input type="text" id="regUser" placeholder="Username (3+ chars)" required><br>
+        <input type="password" id="regPass" placeholder="Password (6+ chars)" required><br>
+        <button type="submit">Register</button>
+    </form>
+    <div id="regResult" class="result"></div>
+    <h3>Login</h3>
+    <form id="loginForm">
+        <input type="text" id="loginUser" placeholder="Username" required><br>
+        <input type="password" id="loginPass" placeholder="Password" required><br>
+        <button type="submit">Login</button>
+    </form>
+    <div id="loginResult" class="result"></div>
+    <script>
+        document.getElementById('regForm').onsubmit = async (e) => {
+            e.preventDefault();
+            try {
+                const r = await fetch('register.php', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        username: document.getElementById('regUser').value,
+                        password: document.getElementById('regPass').value
+                    })
+                });
+                const d = await r.json();
+                const el = document.getElementById('regResult');
+                el.style.display = 'block';
+                el.textContent = JSON.stringify(d, null, 2);
+            } catch (err) {
+                const el = document.getElementById('regResult');
+                el.style.display = 'block';
+                el.textContent = 'Error: ' + err.message;
+            }
+        };
+        document.getElementById('loginForm').onsubmit = async (e) => {
+            e.preventDefault();
+            try {
+                const r = await fetch('login.php', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        username: document.getElementById('loginUser').value,
+                        password: document.getElementById('loginPass').value
+                    })
+                });
+                const d = await r.json();
+                const el = document.getElementById('loginResult');
+                el.style.display = 'block';
+                el.textContent = JSON.stringify(d, null, 2);
+                if (d.data && d.data.token) {
+                    localStorage.setItem('lw_token', d.data.token);
+                    localStorage.setItem('lw_player_id', d.data.player_id);
+                }
+            } catch (err) {
+                const el = document.getElementById('loginResult');
+                el.style.display = 'block';
+                el.textContent = 'Error: ' + err.message;
+            }
+        };
+    </script>
+</body>
+</html>
