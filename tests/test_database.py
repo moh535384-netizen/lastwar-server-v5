@@ -66,7 +66,7 @@ def test_migration_is_idempotent():
 # ===== Registration flow =====
 
 def test_register_creates_full_player_profile():
-    """Fix #1: register() must create account + player + resources + buildings + heroes."""
+    """register() must create account + player + resources + buildings + heroes."""
     db, _ = _make_db()
     auth = AuthManager(db)
     ok, msg, player_id = auth.register('testuser', 'password123', 'TestPlayer')
@@ -76,6 +76,7 @@ def test_register_creates_full_player_profile():
     acc = db.query_one("SELECT * FROM accounts WHERE username='testuser'")
     assert acc is not None
 
+    # FIX: players table has 'name' column, not 'username'
     player = db.query_one("SELECT * FROM players WHERE id=?", (player_id,))
     assert player is not None
     assert player['name'] == 'TestPlayer'
@@ -103,7 +104,7 @@ def test_register_creates_full_player_profile():
 
 
 def test_register_and_login():
-    """Fix #1: login must find player profile created by register."""
+    """login must find player profile created by register."""
     db, _ = _make_db()
     auth = AuthManager(db)
     ok, msg, player_id = auth.register('testuser', 'password123')
@@ -145,7 +146,7 @@ def test_duplicate_player_name():
 # ===== Token + restart persistence =====
 
 def test_token_survives_restart():
-    """Fix #2: token must work after server restart (reads SQLite, not memory)."""
+    """token must work after server restart (reads SQLite, not memory)."""
     db, config = _make_db()
     auth = AuthManager(db)
     auth.register('testuser', 'password123')
@@ -321,23 +322,23 @@ def test_position_collision():
 def test_backup_and_restore():
     db, config = _make_db()
     auth = AuthManager(db)
-    auth.register('backupuser', 'backuppass')
+    # FIX: use player_id directly, not WHERE username= (players has 'name', not 'username')
+    ok, msg, player_id = auth.register('backupuser', 'backuppass')
+    assert ok
 
     path, sha = db.backup()
     assert os.path.exists(path)
     assert len(sha) == 64
     assert os.path.exists(path + '.sha256')
 
-    db.execute(
-        "UPDATE player_resources SET wood=999 WHERE player_id IN "
-        "(SELECT id FROM players WHERE username='backupuser')")
+    # Modify data using player_id
+    db.execute("UPDATE player_resources SET wood=999 WHERE player_id=?", (player_id,))
 
     ok = db.restore(path)
     assert ok
 
-    res = db.query_one(
-        "SELECT wood FROM player_resources WHERE player_id IN "
-        "(SELECT id FROM players WHERE username='backupuser')")
+    # FIX: query using player_id, not username
+    res = db.query_one("SELECT wood FROM player_resources WHERE player_id=?", (player_id,))
     assert res['wood'] == 100000
 
 
@@ -358,14 +359,16 @@ def test_backup_corrupted_sha_fails():
 # ===== Server restart data integrity =====
 
 def test_restart_preserves_all_data():
+    """Simulate full server restart and verify all player data is intact."""
     db, config = _make_db()
     auth = AuthManager(db)
 
-    auth.register('player1', 'pass1', 'Player1')
-    auth.register('player2', 'pass2', 'Player2')
+    # FIX: passwords must be 6+ chars (register enforces len(password) >= 6)
+    auth.register('player1', 'pass123', 'Player1')
+    auth.register('player2', 'pass456', 'Player2')
 
-    ok1, _, data1 = auth.login('player1', 'pass1')
-    ok2, _, data2 = auth.login('player2', 'pass2')
+    ok1, _, data1 = auth.login('player1', 'pass123')
+    ok2, _, data2 = auth.login('player2', 'pass456')
     assert ok1 and ok2
 
     db.execute("UPDATE player_resources SET wood=555555 WHERE player_id=?", (data1['player_id'],))
